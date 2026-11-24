@@ -106,7 +106,8 @@ All 60 rows of the file are part of the gate, not only these anchors.
 
 **Implementation rule that makes the gate meaningful.** All new randomness in v2 (message loss,
 CNP tie-breaks if any become random) draws from its own random stream, separate from the stream
-that v1 uses for target draws and random-walk moves. With the new features off, the v2 code path
+that v1 uses for target draws and random-walk moves, and the per-step loop keeps v1's per-drone
+order of move then detect (§3.5). With the new features off, the v2 code path
 for S1–S3 then consumes exactly the v1 random sequence, and on the same MATLAB version the gate
 should reproduce the CSV exactly, not just within the interval.
 
@@ -174,14 +175,23 @@ probability depends on the cell (§9).
 
 ### 3.5 Order of operations in one step
 
-1. **Communicate:** one Contract Net round (§4), message delivery and loss (§5).
-2. **Decide:** apply the event → action rules of §3.4 to every drone.
-3. **Move:** each airborne drone makes one king move.
-4. **Detect:** one independent detection trial for each drone on the target cell (v1 §4.3).
-5. **Drain:** battery update by explicit Euler (§6.2).
+1. **Communicate** (base level, once per step): one Contract Net round (§4), message delivery and
+   loss (§5), using only the communication random stream.
+2. **Per drone, in index order i = 1 … N**, finishing drone i before drone i + 1 starts:
+   1. **Decide:** apply the event → action rules of §3.4 to drone i (for S2, take the next block
+      from the shared counter at this point, as v1 does).
+   2. **Move:** if airborne, one king move (S3: the two `randi([-1 1])` draws, row then column,
+      clamped at the edges).
+   3. **Detect:** if drone i is on a not-yet-found target cell, one `rand()` draw against p_c
+      (v1 §4.3). No draw is made on any other cell.
+   4. **Drain:** battery update by explicit Euler (§6.2); no random numbers.
 
-Steps 3 and 4 are v1's loop body unchanged, so with steps 1, 2 and 5 switched off S1–S3 reduce to
-v1 (this is what the Phase-1 gate checks).
+Step 2 follows the loop body of v1's `simulate_once.m` (`for t … for i …`: drone i moves, then
+gets its detection trial, then drone i + 1 moves), including the rule that the detection draw
+happens only on the target cell. With step 1, decision rules beyond v1's and the drain switched
+off, S1–S3 therefore consume the v1 random sequence draw for draw (this is what the Phase-1 gate
+checks). Moving all drones before any of them detects would reorder the draws for S3 with N ≥ 2
+and break exact reproduction.
 
 ### 3.6 Strategies under the agent model
 
@@ -237,7 +247,7 @@ drone does not bid on a block with f_ij ≤ 0.
 
 | Weight | Proposed | Reason |
 |---|---|---|
-| w_m | 1.0 | the prior mass is the information S2 also uses; it should dominate |
+| w_m | 1.0 (convention) | the scale of the bid: only the ratios w_d/w_m and w_e/w_m matter, so w_m is fixed at 1 and the prior mass, the information S2 also uses, sets the unit |
 | w_d | 0.5 `[to verify]` | a cross-map transit (≤ 39 steps) costs about half a block sweep (64 steps), so distance should matter about half as much |
 | w_e | 0.5 `[to verify]` | prefers a drone that can finish the block, to reduce hand-overs; same scale as distance |
 
@@ -375,9 +385,13 @@ Centres are provisional (Open Question OQ1). Cell counts are from `terrain/out/<
 | `pat_sin_leng` | Pat Sin Leng and Plover Cove Country Park, Hong Kong | 22.49, 114.22 | 80 | 1 469 | 39 | 12 |
 | `baiyun` | Baiyun Mountain, Guangzhou | 23.18, 113.30 | 14 | 1 231 | 354 | 1 |
 
-`dapeng` is 54 % water: the southern ~46 % of the box is open sea, and the base cell (20, 20)
-itself is a water cell. Until OQ1 is settled, `pat_sin_leng` (the area with the least water) is
-the baseline area for the experiments that use one area only (§10.3).
+`dapeng` is 54 % water (most of the southern half of the box plus coastal inlets), and the base
+cell (20, 20) itself is a water cell. Until OQ1 is settled, `pat_sin_leng` is the baseline area
+for the experiments that use one area only (§10.3): it has the largest forest share of the three
+(1 469 / 1 600 cells, 92 %), so terrain is closest to uniform and the strategy effects are least
+mixed with terrain effects; it is a country park, the setting the ISRID hiker category (§8) fits
+best; and its water is negligible (12 cells). `baiyun` has even less water (1 cell) but 354 urban
+cells, which would mix urban detection effects into RQ2.
 
 ### 7.2 Mapping and tie rule
 
@@ -414,19 +428,26 @@ WorldCover is CC BY 4.0. Every figure or table derived from these grids carries,
 
 ### 8.1 Construction
 
-The prior on a real area is the product of three parts, renormalised to sum to 1:
+The prior on a real area combines three parts: a last-seen point, ISRID distance rings around it,
+and a terrain weight. The ring masses are kept: terrain weighting only redistributes mass *within*
+a ring, never between rings. For cell c in ring k:
 
 ```
-prior(c) ∝ ring(c) · w(terrain(c))
+prior(c) = M_k · a_k · w(c) / Σ_{c' in A_k} w(c')        then renormalised over the box (§8.2)
 ```
+
+where M_k is ring k's ISRID mass, A_k the cells of ring k inside the box (cells assigned by the
+distance of their centre), w the terrain weight below, and a_k the share of ring k kept by the box
+(§8.2).
 
 1. **Last-seen point (LSP).** One LSP per area at a trailhead, to be chosen in GIS (OQ2). Distances
    are measured in metres from the LSP cell centre to each cell centre.
 2. **Distance rings.** The "hiker" category of Koester's ISRID data [S5] gives the distances from
    the LSP within which 25 %, 50 %, 75 % and 95 % of hikers were found. With ring edges
    r25 < r50 < r75 < r95, rings 0–r25, r25–r50, r50–r75 and r75–r95 each receive 25, 25, 25 and
-   20 % of the mass and the region beyond r95 receives 5 %, each spread uniformly over the
-   non-water cells of that ring inside the box.
+   20 % of the mass and the region beyond r95 receives 5 %. Inside a ring the mass is spread in
+   proportion to the terrain weight, i.e. uniformly over equal-weight cells. Uniform within a ring
+   is a convention `[to verify]`: ISRID gives only the ring quantiles, not a density inside a ring.
    r25, r50, r75, r95 = `[to verify]` (to be read from [S5] for the hiker category, with the
    terrain and ecoregion subtype that best matches subtropical coastal hills; which subtype applies
    is itself `[to verify]`).
@@ -439,10 +460,14 @@ source. The v1 terrain weights themselves are uncited illustrative values `[to v
 
 ### 8.2 Truncation by the box
 
-ISRID distances for hikers can exceed the 2 km half-side of the box. Ring mass that falls outside
-the box is lost and the prior is renormalised inside it, i.e. the model conditions on "the person
-is inside the 4 km × 4 km area". The paper reports, per area, the fraction of ring mass that fell
-inside the box before renormalisation, so a reader can see how strong that conditioning is.
+ISRID distances for hikers can exceed the 2 km half-side of the box. For rings 1–4, a_k is the
+geometric share of the annulus r_(k−1) … r_k that lies inside the box (area inside the box / area
+of the annulus); for the open-ended tail beyond r95, a_5 = 1 if any tail cell lies in the box and
+0 otherwise. These shares are a convention `[to verify]`. Ring mass outside the box is lost, and
+the prior is then renormalised to sum to 1 over the box. In effect the model conditions on "the
+person is inside the 4 km × 4 km area". A ring with no non-water cell in the box loses its mass
+the same way. The paper reports, per area, the kept fraction Σ_k M_k · a_k before renormalisation,
+so a reader can see how strong that conditioning is.
 
 ### 8.3 Target draws
 
@@ -569,7 +594,9 @@ first measured time per mission, and the group decides on the optional block aft
 
 1. **G** must pass before anything else is run or reported.
 2. **P0** fixes w_d and w_e from three candidate sets, e.g. (w_d, w_e) ∈ {(0.25, 0.25),
-   (0.5, 0.5), (1.0, 0.5)} `[to verify]`, by P_found at N = 4 and N = 10. The chosen set is frozen
+   (0.5, 0.5), (1.0, 0.5)} `[to verify]`, by P_found at N = 4 and N = 10 `[to verify]` (one small
+   fleet where v1 showed the prior paying off, one mid-size fleet below the v1 N\* of 14–15). The
+   chosen set is frozen
    and P0's results are reported as tuning, not as evidence for RQ1.
 3. **D1** answers RQ1 (S4 against S1 and S2 at every N on every area) and provides the curves for
    RQ3.
@@ -601,8 +628,28 @@ mean rate. Strategy enters only through ρ_c(t):
   success (1 − q)^4.
 
 η is the battery duty factor (airborne search time / (search + transit + return + swap time) per
-sortie), derived from §6.2, not fitted. The ODE is integrated with explicit Euler at Δt = 20 s
-over 300 steps.
+sortie), derived from §6.2, not fitted.
+
+**Integration.** Over 300 steps of Δt = 20 s, two integrators are run and both are reported:
+
+- **Reference: exact exponential update.** Within a step, ρ_c is held constant, so the linear ODE
+  has the exact solution `U_c(t + Δt) = U_c(t) · exp(−λ_c Δt) = U_c(t) · (1 − p_c)^ρ_c(t)`.
+  It cannot go negative and is the value compared with the simulation.
+- **Course-method comparison: explicit Euler with sub-steps.** The step is split into m sub-steps
+  of Δt/m, each `U_c ← U_c · (1 − λ_c Δt/m)`. One Euler step without sub-steps multiplies U_c by
+  1 − ρ_c · ln(1/(1 − p_c)), which goes negative whenever ρ_c · ln(1/(1 − p_c)) > 1. For example,
+  S3 at N = 20 has ρ_c ≈ 20/9 ≈ 2.2 next to the base in the first step, and with the open-terrain
+  Koopman p = 0.632 (ln(1/(1 − p)) = 1) U_c would turn negative and P_found exceed 1. The
+  stability (non-negativity) condition is therefore
+
+  ```
+  ρ_c(t) · ln(1/(1 − p_c)) / m ≤ 1   for every cell c and step t
+  ```
+
+  m is chosen at run time as the ceiling of the largest ρ_c · ln(1/(1 − p_c)) over the run. A
+  safe upper bound is m = ⌈N · ln(1/(1 − p_max))⌉: 20 at N = 20 under the Koopman law
+  (p_max = 0.632) and 32 under the erf law (p_max = 0.790, ln(1/0.210) = 1.56). The paper reports
+  the Euler-vs-exact difference as a check of the integrator, not as part of the RQ3 result.
 
 **Comparison.** For each strategy and area, compare P_ODE(N, t = 300) with D1 for N = 1 … 20:
 maximum absolute error, RMSE, and the number of N where P_ODE falls outside the simulation's
@@ -623,7 +670,9 @@ correlated), and S4 under loss (duplicate effort is not in the mean rate).
 - **Paired tests.** Strategy comparisons at the same (N, area, R, q, law) share target cells
   through common random numbers [1], so each replication gives a pair of binary outcomes. The test
   is McNemar's on the discordant pairs (b = found by A only, c = found by B only): the exact
-  binomial version when b + c < 25, otherwise the χ² version with continuity correction. Pairing
+  binomial version when b + c < 25, otherwise the χ² version with continuity correction (the 25
+  cut-off is a common rule of thumb `[to verify]`; using the exact test for every comparison is an
+  acceptable, slightly conservative alternative). Pairing
   removes the target-to-target variance that makes v1's overlapping intervals conservative.
 - **Multiplicity.** Holm's step-down correction at family-wise α = 0.05, applied within each
   pre-declared family:

@@ -94,3 +94,10 @@ search_app       % interactive GUI: animate a mission, run a statistical analysi
 
 Code and CSVs win. Fix the prose in the same change, so the docs, outline, slides and README stay in
 step with `matlab/`.
+
+## Paper branch (v2)
+
+- On `paper/agent-based-extension`, the journal-paper extension is specified in `docs/requirement-v2.md`; the course sections above still describe v1 and stay frozen.
+- Real terrain: `terrain/` (Python, `uv`), documented in `terrain/README.md`; outputs in `terrain/out/<key>/`.
+- v2 MATLAB code lives in `matlab/v2/`, every new constant in `matlab/v2/config_v2.m`, outputs in `matlab/v2/results/` and `matlab/v2/figures/`. v1 files are read-only to v2; v2 never runs `run_all` or writes v1 `results/` or `figures/`.
+- On this branch, the v2 detection-law form (the erf parallel-sweep law) is governed by `docs/requirement-v2.md` §9.2 and its open question OQ5; the course text above stays as-is until the group decides.

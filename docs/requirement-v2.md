@@ -82,11 +82,30 @@ Cost-effectiveness stays out of scope, for the v1 reason (v1 §1): no reliable u
 | Detection law | Koopman exponential only | Koopman exponential + Koopman's erf parallel-sweep law as a factor | §9 |
 | Statistics | overlapping Wilson intervals | + paired McNemar tests with Holm correction | §11 |
 
-### 2.4 The Phase-1 gate
+### 2.4 Where v2 lives
+
+| Path | Content |
+|---|---|
+| `matlab/v2/` | all v2 MATLAB code (new files only) |
+| `matlab/v2/config_v2.m` | every new v2 constant (battery, communication, bid weights, ring distances, design levels); no other v2 file holds a tunable number |
+| `matlab/v2/results/` | v2 CSV and MAT outputs |
+| `matlab/v2/figures/` | v2 figures |
+| `terrain/` | real-terrain preprocessing (Python, §7); outputs in `terrain/out/<key>/` |
+
+v2 code may call v1 files in `matlab/` (`config.m`, `make_scenario.m`, `rank_blocks.m`,
+`boustrophedon.m`, `wilson_ci.m`, `optimal_n.m`, …) but treats them as read-only. v2 never runs
+or edits `run_all.m`, and never writes to v1's `matlab/results/` or `matlab/figures/`; the gate
+compares against `matlab/results/exp1_fleet_size.csv` by reading it.
+
+### 2.5 The Phase-1 gate
 
 No v2 result is trusted until v2 reproduces course Experiment 1. With battery off, communication
 perfect (range ∞, loss 0), the Koopman law, the v1 synthetic `open` map and the v1 seeds, the v2
 code must reproduce Experiment 1 for S1, S2 and S3 at every N = 1 … 20.
+
+The gate's scenario is v1's `make_scenario('open', 7, p)` called unchanged: v1's synthetic
+terrain and v1's prior (terrain weight with water 0.05, times two random Gaussian hot spots). The
+v2 prior of §8 is **not** used in the gate; it applies only to the real areas in D1–D3.
 
 **Criterion.** Every one of the 60 v2 estimates (3 strategies × 20 fleet sizes) must lie inside the
 course's Wilson 95 % interval from `matlab/results/exp1_fleet_size.csv` (the estimate ± the `*_ci`
@@ -104,12 +123,29 @@ that file with the v1 rule):
 
 All 60 rows of the file are part of the gate, not only these anchors.
 
-**Implementation rule that makes the gate meaningful.** All new randomness in v2 (message loss,
-CNP tie-breaks if any become random) draws from its own random stream, separate from the stream
-that v1 uses for target draws and random-walk moves, and the per-step loop keeps v1's per-drone
-order of move then detect (§3.5). With the new features off, the v2 code path
-for S1–S3 then consumes exactly the v1 random sequence, and on the same MATLAB version the gate
-should reproduce the CSV exactly, not just within the interval.
+**How v1 uses its random stream** (checked in `matlab/make_scenario.m:15` and
+`matlab/run_experiment1.m:23-43`). `make_scenario` seeds the global generator with
+`rng(7, 'twister')` and builds the map. `run_experiment1` then calls `rng(1000, 'twister')`, draws
+all 400 target uniforms up front, and runs every mission on that one continuous global stream in
+the loop order N = 1 … 20 → strategy (parallel, prior, random) → replication 1 … 400, with no
+reseeding anywhere in the loop. S1 and S2 detection draws therefore share the stream with S3's
+moves and detections, and every mission's draws depend on all the missions before it.
+
+**Gate driver rules.** The gate driver G must:
+
+- run **serially**, in exactly v1's loop order (N → strategy in the order parallel, prior,
+  random → replication), on v1's single global Mersenne-Twister stream;
+- seed it exactly as v1 does: `rng(7, 'twister')` inside `make_scenario`, then
+  `rng(1000, 'twister')` before the 400 target draws, and never again;
+- use no per-replication or per-strategy reseeding, no substreams and no `parfor`;
+- keep the per-drone order move then detect inside each step (§3.5).
+
+While G runs, nothing new in v2 may draw from that stream: communication is off, battery is off,
+and every other v2 component is either off or deterministic (the CNP tie rule already is, §4.3).
+Separate streams, substreams and parallel execution are allowed **only** in D1–D3 and the other
+non-gate blocks (§10.3), where reproducibility comes from fixed per-block seeds instead. Under
+these rules the v2 code path for S1–S3 consumes the v1 random sequence draw for draw, and on the
+same MATLAB version the gate should reproduce the CSV exactly, not just within the interval.
 
 **Caveat on the interval criterion.** If the random streams cannot be kept identical (another
 MATLAB version, a changed draw order), the v2 run is an independent replicate. Two independent
@@ -162,7 +198,10 @@ probability depends on the cell (§9).
 
 ### 3.4 Event → action rules (the diagram's arrows)
 
-| From | Event (checked at end of step) | Action | To |
+Events are checked in the **Decide** sub-step of §3.5, before the drone's move in the same step;
+an arrival is noticed in the step in which the move reaches the cell (rule 2 below).
+
+| From | Event (checked in Decide, before the move) | Action | To |
 |---|---|---|---|
 | transit | reached entry cell of assigned block | set `ptr` to block's resume pointer | search |
 | search | block path finished (S2, S4) | send completion report (§5, S4 only) ; clear `block` | transit (await next block) |
@@ -173,6 +212,25 @@ probability depends on the cell (§9).
 | transit (no block) | award received (S4) or next block taken (S2) | set `block`, `ptr` | transit |
 | any airborne | target cell reached, detection trial succeeds | record `T_found`; continue (mission runs all 300 steps) | unchanged |
 
+**No lost steps compared with v1.** The modes are bookkeeping and must not change v1's timing. In
+v1 (`simulate_once.m:83-107`), a drone chases its waypoint `path(ptr)`, advances `ptr` in the same
+step in which a move lands on that waypoint, and an S2 drone that has no block takes the next block
+and moves toward it in that same step. With battery and communication off, v2 therefore obeys
+three rules:
+
+1. **A mode change never uses up a move.** Transit → search, search → transit and any other
+   change of mode is applied in Decide, and the drone still makes its one king move in the same
+   step. Transit is simply "chasing `path(ptr)` while not yet at the block's entry or resume
+   cell", exactly as v1 chases its first waypoint.
+2. **Arrival advances the pointer in the same step.** When the move lands on `path(ptr)`, `ptr`
+   is incremented immediately after the move, before the next drone acts, as in v1.
+3. **A drone with no block claims one and moves in the same step.** Under S2 it takes the next
+   block from the shared counter in Decide and moves toward it; under S4 a drone whose award
+   arrived in the Communicate sub-step of this step moves toward the block in this step.
+
+With battery and communication on, only the swap mode (no motion) and a drone that has no award
+yet (moves toward the base, §4.3) differ from v1, and both are new behaviour, not lost steps.
+
 ### 3.5 Order of operations in one step
 
 1. **Communicate** (base level, once per step): one Contract Net round (§4), message delivery and
@@ -181,7 +239,7 @@ probability depends on the cell (§9).
    1. **Decide:** apply the event → action rules of §3.4 to drone i (for S2, take the next block
       from the shared counter at this point, as v1 does).
    2. **Move:** if airborne, one king move (S3: the two `randi([-1 1])` draws, row then column,
-      clamped at the edges).
+      clamped at the edges); if the move lands on `path(ptr)`, advance `ptr` now (§3.4 rule 2).
    3. **Detect:** if drone i is on a not-yet-found target cell, one `rand()` draw against p_c
       (v1 §4.3). No draw is made on any other cell.
    4. **Drain:** battery update by explicit Euler (§6.2); no random numbers.
@@ -236,12 +294,16 @@ For drone i and open block j:
 ```
 b_ij = w_m · m̂_j − w_d · d̂_ij + w_e · f_ij
 m̂_j  = m_j / max_k m_k              prior mass of block j, scaled to [0, 1] over open blocks
-d̂_ij = d_ij / 39                    Chebyshev distance (king-move steps) from pos_i to block entry; 39 = largest on 40 × 40
+d̂_ij = d_ij / 39                    Chebyshev distance (king-move steps) from pos_i to the start cell s_j; 39 = largest on 40 × 40
 f_ij = min(1, (E_i − E_res − k·Δt·(d_ij + d_j,base)) / (k·Δt·L_j))
 ```
 
-`L_j` is the number of cells still to sweep in block j (64 for an untouched block) and
-`d_j,base` the Chebyshev distance from the block to the base. `f_ij` is the fraction of the
+The **start cell** s_j of block j is its entry cell (the first cell of its boustrophedon path) for
+an untouched block, or its resume cell `path(ptr)` for a partly searched block. `L_j` is the number
+of cells still to sweep in block j (64 for an untouched block) and `d_j,base` the Chebyshev
+distance from s_j to the base cell (20, 20). Using s_j for the return leg is an approximation (the
+drone will be elsewhere in the block when it turns back); a block is at most 8 cells wide, so the
+error is at most 7 steps, and the in-flight return check of §6.2 protects the reserve regardless. `f_ij` is the fraction of the
 remaining block the drone can sweep on its present charge and still return with the reserve; a
 drone does not bid on a block with f_ij ≤ 0.
 
@@ -263,7 +325,7 @@ highest bid, award it, remove that drone and that block, repeat until no bids re
 
 - **Tie rule:** bids within 1e−9 of each other are equal; the tie goes to the lower block rank
   (higher prior mass, then lower block index), then to the lower drone index. The rule is
-  deterministic, so it uses no random numbers and cannot disturb the random streams (§2.4).
+  deterministic, so it uses no random numbers and cannot disturb the random streams (§2.5).
 - **No bid arrives for a block** (no drone in range, every announcement or bid lost, or every
   drone's f ≤ 0): the block stays open and is announced again next step. Nothing else happens; the
   base does not force an assignment.
@@ -285,7 +347,7 @@ highest bid, award it, remove that drone and that block, repeat until no bids re
   the two cell centres is at most **R** cells. There is no drone-to-drone relay in the baseline
   (§13.2).
 - Each message that is in range is lost independently with probability **q**, drawn from the
-  dedicated communication random stream (§2.4).
+  dedicated communication random stream (§2.5).
 - Delivery takes no time inside the step (one full round per 20 s step, §3.5).
 
 ### 5.2 Messages
@@ -365,7 +427,8 @@ One sortie gives at most about (1 − 0.20) × 75 = 60 airborne steps, while a f
 why blocks carry a resume pointer (§3.1) and why the bid has a battery term (§4.2). Over the
 300-step mission each drone flies four to five sorties (about 60 airborne steps plus a 6-step
 swap per cycle). The Phase-1 gate runs with the battery off
-(E never drains); every v2 experiment runs with it on, for all four strategies.
+(E never drains); every other v2 experiment runs with it on, for all four strategies, except the
+battery-off S3 arm D1b used for the RQ3 and V8 comparisons (§10.3).
 
 ---
 
@@ -554,7 +617,7 @@ reader sees where the difference stops being significant, not only where it shri
 | Detection law | Koopman exponential, erf parallel-sweep | 2 | §9 |
 | Replications | 400 per design point | — | v1 value: Wilson half-width ≤ ±4.9 pp; keeps the gate comparable |
 
-Fixed in every v2 experiment: battery on with §6.2 values, base (20, 20), 300 steps, nominal
+Fixed in every v2 experiment except G and D1b: battery on with §6.2 values, base (20, 20), 300 steps, nominal
 sweep width 1 cell, bid weights from P0. Common random numbers are kept: within an area, every
 design point uses the same 400 target cells (§8.3).
 
@@ -573,12 +636,13 @@ Kleijnen [6]:
 
 | Block | Purpose | Design | Points | Missions |
 |---|---|---|---|---|
-| G | Phase-1 gate (§2.4) | S1–S3 × N 1…20, v1 open map, battery off | 60 | 24 000 |
+| G | Phase-1 gate (§2.5) | S1–S3 × N 1…20, v1 open map, battery off | 60 | 24 000 |
 | P0 | bid-weight pilot (§4.2) | S4 × N ∈ {4, 10} × 3 weight sets `[to verify]` × `pat_sin_leng` | 6 | 2 400 |
 | D1 | RQ1, RQ3 | 4 strategies × N 1…20 × 3 areas, R = ∞, q = 0, Koopman | 240 | 96 000 |
 | D2 | RQ2 | S4 × N 1…20 × the 15 non-ideal (R, q) pairs, `pat_sin_leng`, Koopman | 300 | 120 000 |
 | D3 | detection-law sensitivity | 4 strategies × N 1…20 × 3 areas, R = ∞, q = 0, erf law | 240 | 96 000 |
-| **Total** | | | **846** | **338 400** |
+| D1b | RQ3 for S3, V8 on real areas | S3 × N 1…20 × 3 areas, **battery off**, Koopman | 60 | 24 000 |
+| **Total** | | | **906** | **362 400** |
 
 D1–D3 together are 780 points and 312 000 missions (9.83 × 10⁸ drone-steps, 13 times Exp 1),
 about a third of the non-redundant full design. D2 is a full 4 × 4 factorial in (R, q) on one area,
@@ -586,6 +650,11 @@ because RQ2 is about how the two communication factors move N_x and their intera
 the ideal cell (∞, 0) is shared with D1. RQ2 therefore rests on one area; repeating D2's
 one-factor-at-a-time arms on the other two areas (R levels at q = 0, q levels at R = ∞:
 6 × 20 × 2 = 240 points, 96 000 missions) is an optional extension if run time allows (OQ7).
+
+D1b exists so that the S3 mean-field comparison (§10.5) and the exact Markov-chain check V8 (§12)
+on the real areas are run against a simulation with the same assumptions as the model: no battery.
+It reuses D1's targets (common random numbers), so D1b vs D1 for S3 also measures what the battery
+costs the random walk.
 
 Wall-clock time is not estimated here: the course runs were not timed in the repo. P0 gives the
 first measured time per mission, and the group decides on the optional block after it.
@@ -602,6 +671,7 @@ first measured time per mission, and the group decides on the optional block aft
    RQ3.
 4. **D2** answers RQ2 (N_x as a function of R and q).
 5. **D3** checks whether the RQ1 conclusions survive the other detection law.
+6. **D1b** gives the battery-off S3 curves for the S3 ODE comparison and V8 on the real areas.
 
 ### 10.5 RQ3: the mean-field ODE
 
@@ -617,7 +687,11 @@ drone visits to cell c per step. The mean-field step is replacing the random vis
 mean rate. Strategy enters only through ρ_c(t):
 
 - **S3 random walk:** ρ_c(t) = N · π_c(t), with π(t) the single walker's occupancy from the
-  walk's transition matrix (the same matrix as V8, §12).
+  walk's transition matrix (the same matrix as V8, §12). This occupancy has no battery (no returns
+  or swaps), so the S3 ODE is compared with the **battery-off arm D1b** (§10.3), not with D1. A
+  gap between the S3 ODE and D1b is then due to the mean-field closure itself, not to the battery
+  being left out of the model. The battery-on D1 curve for S3 is shown alongside, labelled as
+  outside the ODE's assumptions.
 - **S1 parallel track:** after each band's first-arrival delay, effort spread uniformly at
   N · η / 1 600 visits per cell per step.
 - **S2 static prior ranking:** a fluid version of rank-ordered sweeping: total effort N · η
@@ -628,7 +702,8 @@ mean rate. Strategy enters only through ρ_c(t):
   success (1 − q)^4.
 
 η is the battery duty factor (airborne search time / (search + transit + return + swap time) per
-sortie), derived from §6.2, not fitted.
+sortie), derived from §6.2, not fitted. It enters the S1, S2 and S4 models; the S3 model has no
+battery and is compared with D1b instead (above).
 
 **Integration.** Over 300 steps of Δt = 20 s, two integrators are run and both are reported:
 
@@ -651,7 +726,8 @@ sortie), derived from §6.2, not fitted.
   (p_max = 0.632) and 32 under the erf law (p_max = 0.790, ln(1/0.210) = 1.56). The paper reports
   the Euler-vs-exact difference as a check of the integrator, not as part of the RQ3 result.
 
-**Comparison.** For each strategy and area, compare P_ODE(N, t = 300) with D1 for N = 1 … 20:
+**Comparison.** For each strategy and area, compare P_ODE(N, t = 300) with D1 (D1b for S3) for
+N = 1 … 20:
 maximum absolute error, RMSE, and the number of N where P_ODE falls outside the simulation's
 Wilson interval. "Fails" means outside the interval. If a(R, q) has to be measured from the
 simulation instead of derived, the result is labelled a calibrated ODE and reported separately
@@ -679,7 +755,7 @@ correlated), and S4 under loss (duplicate effort is not in the mean rate).
   - F1 (RQ1, D1): S4 vs S1 and S4 vs S2 at every N, on every area: 2 × 20 × 3 = 120 tests.
   - F2 (RQ2, D2): S4 at each non-ideal (R, q) vs S4 at (∞, 0), at every N: 15 × 20 = 300 tests.
   - F3 (D3): the F1 comparisons under the erf law: 120 tests.
-  - G (gate fallback only, §2.4): 60 tests.
+  - G (gate fallback only, §2.5): 60 tests.
   The families are fixed here, before any run, so the correction cannot be chosen after seeing
   the results.
 - **Reporting.** Probabilities to three decimals with the Wilson half-width, as in v1. Conclusions
@@ -698,7 +774,7 @@ passing.
 | ID | Check | Source |
 |---|---|---|
 | V1–V6 | the course's six checks, unchanged (prior sums to 1 and detP matches 1 − exp(−W); Monte Carlo of the per-pass detection; random walk below the independence bound; coverage rises with N for S1; fixed seed reproduces a mission; N\* rule finds a synthetic knee) | v1 §8, `validate_sim.m` |
-| V7 | Phase-1 gate: v2 reproduces Experiment 1 for S1–S3 | §2.4 |
+| V7 | Phase-1 gate: v2 reproduces Experiment 1 for S1–S3 | §2.5 |
 | V8 | exact Markov-chain check of the random walk | below |
 | V9 | mean-field ODE comparison runs and is reported for every strategy | §10.5 |
 | V10 | v2 prior: sums to 1, is exactly 0 on every code-4 cell, and no drawn target lies on water | §8 |
@@ -721,8 +797,8 @@ Because P_N is exact, each simulated S3 point is tested against it with an exact
 binomial test (400 trials); the check passes if no point is significant after Holm correction over
 the 20 fleet sizes. The same calculation
 explains why v1's check V3 is a bound: 1 − (1 − q)^N is concave in q, so by Jensen
-Σ prior · [1 − (1 − q_c)^N] ≤ 1 − (1 − Σ prior · q_c)^N. V8 is run on the v1 open map and on each
-real area.
+Σ prior · [1 − (1 − q_c)^N] ≤ 1 − (1 − Σ prior · q_c)^N. V8 is run on the v1 open map (against
+the gate G's S3 curve) and on each real area (against D1b, battery off).
 
 ---
 

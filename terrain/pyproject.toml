@@ -17,3 +17,5 @@ packages = ["sarterrain"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not network'"
+markers = ["network: reads the remote WorldCover COG (deselected by default)"]

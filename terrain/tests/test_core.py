@@ -134,3 +134,46 @@ def test_columns_west_to_east_and_outside_ignored():
     big[1:, :4] = codes
     grid, _ = aggregate(big, lats2, lons2, bounds, n=2)
     assert (grid[:, 0] == 1).all() and (grid[:, 1] == 2).all()
+
+
+@pytest.mark.parametrize("bad", [5, 255])
+def test_out_of_range_code_raises(bad):
+    bounds, lats, lons = _setup(1, 2)
+    codes = np.array([[1, bad], [1, 1]], dtype=np.uint8)
+    with pytest.raises(ValueError, match=str(bad)):
+        aggregate(codes, lats, lons, bounds, n=1)
+
+
+def test_shape_mismatch_raises():
+    bounds, lats, lons = _setup(1, 2)
+    codes = np.ones((2, 2), dtype=np.uint8)
+    with pytest.raises(ValueError):
+        aggregate(codes, lats[:1], lons, bounds, n=1)
+    with pytest.raises(ValueError):
+        aggregate(codes, lats, lons[:1], bounds, n=1)
+
+
+def test_half_open_membership_on_boundaries():
+    # 2 x 2 cells over [0, 2]^2; a pixel row/column sits exactly on the interior boundary 1.0,
+    # one exactly on the south/west edge 0.0 (inside) and one exactly on the north/east edge 2.0.
+    bounds = (0.0, 0.0, 2.0, 2.0)
+    lats = np.array([2.0, 1.5, 1.0, 0.0])  # 2.0 outside; 1.0 belongs to the band [1, 2) = north
+    lons = np.array([0.0, 0.5, 1.0, 2.0])  # 2.0 outside; 1.0 belongs to [1, 2) = east
+    codes = np.array(
+        [
+            [4, 4, 4, 4],  # lat 2.0: outside, must be ignored
+            [1, 1, 3, 4],  # lat 1.5: north band
+            [2, 2, 3, 4],  # lat 1.0: north band (southern edge is 1.0)
+            [1, 1, 3, 4],  # lat 0.0: south band
+        ],
+        dtype=np.uint8,
+    )
+    grid, frac = aggregate(codes, lats, lons, bounds, n=2)
+    # north-east cell: pixels (1.5,1.0)=3 and (1.0,1.0)=3 only
+    assert frac[0, 1] == pytest.approx([0, 0, 1, 0])
+    # north-west cell: (1.5,0)=1,(1.5,.5)=1,(1.0,0)=2,(1.0,.5)=2 -> 2 vs 2 tie, forest wins
+    assert frac[0, 0] == pytest.approx([0.5, 0.5, 0, 0])
+    assert grid[0, 0] == 2
+    # south-west: only the lat 0.0 row (1,1)
+    assert frac[1, 0] == pytest.approx([1, 0, 0, 0])
+    assert frac[1, 1] == pytest.approx([0, 0, 1, 0])

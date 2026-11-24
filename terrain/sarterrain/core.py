@@ -71,10 +71,20 @@ def aggregate(codes, pixel_lats, pixel_lons, bounds, n=40):
     lats = np.asarray(pixel_lats, dtype=float)
     lons = np.asarray(pixel_lons, dtype=float)
 
+    if codes.ndim != 2 or lats.shape != (codes.shape[0],) or lons.shape != (codes.shape[1],):
+        raise ValueError(
+            f"pixel_lats/pixel_lons lengths {lats.shape}/{lons.shape} do not match "
+            f"codes shape {codes.shape}"
+        )
+    bad = np.setdiff1d(np.unique(codes), np.arange(5))
+    if bad.size:
+        raise ValueError(f"codes outside 0..4: {bad.tolist()}")
+
     row_ok = (lats >= south) & (lats < north)
     col_ok = (lons >= west) & (lons < east)
-    # band index counted from the north edge
-    rows = np.clip(np.floor((north - lats) / (north - south) * n).astype(int), 0, n - 1)
+    # half-open [low, high) bands: index from the south edge, then flip so row 0 = north
+    south_idx = np.floor((lats - south) / (north - south) * n).astype(int)
+    rows = n - 1 - np.clip(south_idx, 0, n - 1)
     cols = np.clip(np.floor((lons - west) / (east - west) * n).astype(int), 0, n - 1)
 
     counts = np.zeros((n, n, 4))

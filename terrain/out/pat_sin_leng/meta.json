@@ -1,0 +1,29 @@
+{
+  "key": "pat_sin_leng",
+  "name": "Pat Sin Leng and Plover Cove Country Park, Hong Kong",
+  "centre": {
+    "lat": 22.49,
+    "lon": 114.22
+  },
+  "bounds": {
+    "south": 22.47203377650018,
+    "west": 114.20055490528074,
+    "north": 22.507966223499817,
+    "east": 114.23944509471926
+  },
+  "tile_url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N21E114_Map.tif",
+  "worldcover_version": "v200",
+  "map_year": 2021,
+  "cell_size_m": 100,
+  "grid": 40,
+  "cell_counts": {
+    "open": 80,
+    "forest": 1469,
+    "urban": 39,
+    "water": 12
+  },
+  "pixels_used": 201312,
+  "pixels_no_data": 0,
+  "attribution": "© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "generated": "2026-11-24"
+}

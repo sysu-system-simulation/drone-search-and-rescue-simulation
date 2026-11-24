@@ -1,0 +1,29 @@
+{
+  "key": "baiyun",
+  "name": "Baiyun Mountain, Guangzhou",
+  "centre": {
+    "lat": 23.18,
+    "lon": 113.3
+  },
+  "bounds": {
+    "south": 23.16203377650018,
+    "west": 113.28045604786844,
+    "north": 23.19796622349982,
+    "east": 113.31954395213155
+  },
+  "tile_url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N21E111_Map.tif",
+  "worldcover_version": "v200",
+  "map_year": 2021,
+  "cell_size_m": 100,
+  "grid": 40,
+  "cell_counts": {
+    "open": 14,
+    "forest": 1231,
+    "urban": 354,
+    "water": 1
+  },
+  "pixels_used": 203040,
+  "pixels_no_data": 0,
+  "attribution": "© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "generated": "2026-11-24"
+}

@@ -1,1 +1,5 @@
 *.mat
+docs/~*.pptx
+docs/~*.docx
+
+.DS_Store

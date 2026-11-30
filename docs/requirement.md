@@ -305,6 +305,14 @@ plot_scenario('mixed', 5)
 - B. P. Zeigler, H. Praehofer & T. G. Kim, *Theory of Modeling and Simulation*, 2nd ed., 2000.
 - R. G. Sargent, "Verification and validation of simulation models", *Journal of Simulation* 7(1),
   2013.
+- X. Li, W. Pu & X. Zhao, "Agent action diagram: Toward a model for emergency management system",
+  *Simulation Modelling Practice and Theory*, vol. 94, pp. 66–99, 2019.
+- X. Li, W. Pu, J. Rong, X. Xiao & X. Zhao, "Terrain visualization information integration in
+  agent-based military industrial logistics simulation", *Journal of Industrial Information
+  Integration*, vol. 25, 100260, 2022.
+- X. Li, W. Pu, W. Zhang & X. Zhao, "A new paradigm of modeling for military industrial logistics
+  agent interaction protocol: Command interaction diagram", *Computers & Industrial Engineering*,
+  vol. 157, 107347, 2021.
 
 ---
 

@@ -16,7 +16,7 @@ Look facts up here; this file only caches what those files don't say.
 | Every tunable number | `matlab/config.m` (no other file holds a constant) |
 | Reported numbers | `matlab/results/exp1..exp4*.csv` |
 | Figures 1–5 | `matlab/figures/fig1..fig5*.png` |
-| Citations `[1]`–`[13]` and where each is used | `docs/references/README.md` (`references.bib` mirrors it) |
+| Citations `[1]`–`[16]` and where each is used | `docs/references/README.md` (`references.bib` mirrors it) |
 | Paper structure, word budgets, member split | `docs/UAV_SAR_Paper_Outline.docx` |
 | Talk | `docs/UAV_SAR_Slides.pptx` (12 slides, speaker notes) |
 
@@ -33,7 +33,7 @@ never part of the simulation or the paper.
   probability-based) are statistically tied on every terrain; conclusions rest on overlapping
   intervals, not on which bar is taller.
 - **The three research questions are fixed** (verbatim in the outline, §1.3). Keep exactly three.
-- **Cite only the 13 numbered sources**, by their fixed number. A new source is a group decision.
+- **Cite only the 16 numbered sources**, by their fixed number. A new source is a group decision.
 - **Call the detection law what it is**: Koopman's random-search curve, a *conservative lower bound*
   for a systematic sweep (definite-range result `erf(πW/2S)` is better). Examiners probe this.
 - **Nominal sweep width = 1 cell is a modelling unit**, chosen so track spacing = sweep width

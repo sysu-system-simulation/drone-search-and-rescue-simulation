@@ -1,6 +1,6 @@
 # References
 
-The thirteen sources the paper cites. The numbers match the `[n]` citations in the text and in
+The sixteen sources the paper cites. The numbers match the `[n]` citations in the text and in
 the writing outline — if you cite a source, use its number here and nowhere else.
 
 `references.bib` holds the same list in BibTeX, for anyone who moves the paper to LaTeX.
@@ -20,6 +20,9 @@ the writing outline — if you cite a source, use its number here and nowhere el
 | [11] | Haddad et al., *Sensors* (2023) | 4 aircraft → 91%, 8 → 99% | §2.8 |
 | [12] | Shao et al., *EURASIP JASP* (2021) | cooperative search with artificial potential fields | §2.8 |
 | [13] | Sulaiman & Pierce (2023) | no drone-specific sweep-width table exists | §7.2 |
+| [14] | Li et al., *Simul. Model. Pract. Theory* (2019) | agent-based emergency management simulation framing (Agent Action Diagram) | §2.1, §2.2, §2.8 |
+| [15] | Li et al., *J. Ind. Inf. Integr.* (2022) | terrain integration in agent-based simulation (grid environment scaling agent sensing) | §2.2, §3.2 |
+| [16] | Li et al., *Comput. Ind. Eng.* (2021) | multi-agent coordination & interaction protocols (Command Interaction Diagram — future work contrast) | §2.8, §3.5, §7.2 |
 
 ## Rules for writers
 

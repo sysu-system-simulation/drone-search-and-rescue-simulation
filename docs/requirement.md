@@ -32,8 +32,8 @@ would be invented rather than measured.
 
 Two hard requirements come from the course, not from the model:
 
-- **Paper length ≥ 5,000 words** (excluding references). The reference draft is about 6,500.
-- **A presentation in the final class**, roughly 10 minutes, plus questions.
+- **Paper length ≥ 10 pages and ≥ 5,000 words** (excluding references; final submission 29 Dec). The reference draft is about 6,500 words.
+- **A presentation in the final class**, 20 minutes per group on 15 Dec (last class), used for lecturer feedback and paper revision/rewrite.
 
 Both deliverables are built from the same three figures and three experiments, so the presentation
 adds no new simulation work.

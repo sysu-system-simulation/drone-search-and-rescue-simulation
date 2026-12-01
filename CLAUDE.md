@@ -2,7 +2,7 @@
 
 Course team project for **System Simulation Technology (SE5207)**: a discrete-time Monte Carlo
 simulation, in MATLAB, of a small UAV fleet searching a 40 × 40 grid for one missing person. The
-deliverables are a ≥ 5,000-word paper and a ~10-minute, 12-slide talk. The code and its results are
+deliverables are a ≥ 10-page (≥ 5,000-word) paper (due 29 Dec) and a 20-minute, 12-slide presentation (15 Dec, last class, for feedback & paper revision). The code and its results are
 **frozen inputs**; most work in this repo is writing about them.
 
 ## Sources of truth

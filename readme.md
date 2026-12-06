@@ -27,7 +27,6 @@ quality.
 | [`docs/requirement.md`](docs/requirement.md) | the full specification: model, detection law, strategies, N* rule, experiments, verification, limitations |
 | [`matlab/`](matlab) | the simulation as run: model, three experiments, two methodological checks, verification suite |
 | [`docs/UAV_SAR_Paper_Outline.docx`](docs/UAV_SAR_Paper_Outline.docx) | writing plan: section prompts, word budgets, member split |
-| [`docs/UAV_SAR_Slides.pptx`](docs/UAV_SAR_Slides.pptx) | the 12-slide presentation deck, with speaker notes |
 | [`docs/references/`](docs/references) | the 16 sources, what each supports and where it is cited |
 | [`docs/research-notes.md`](docs/research-notes.md) | why the design is what it is: the evidence behind each decision |
 | [`archive/`](archive) | superseded first-draft stub, kept for reference only |
@@ -38,8 +37,9 @@ quality.
 |---|---|
 | Team roles and plan | [Google Doc](https://docs.google.com/document/d/1cKCjBaCZrian9eQxZ94Oi0Pwl0C1RkQFMKTqkF32dhI/edit?usp=sharing) |
 | Paper outline and writing plan | [Google Doc](https://docs.google.com/document/d/1JtkWTIxIGMWLt9Xu458Zk6RXfgl2n35RyDgKpGXHlS8/edit?usp=sharing) |
+| Presentation slides (13 slides) | [Google Slides](https://docs.google.com/presentation/d/1unS2uL7YkRAmsQtozXjHMEFqNBwOzTHXH4UYzHw9Tdo/edit?usp=sharing) |
 
-Both are edited online. The repository holds the fixed inputs — specification, code, results — and
+All three are edited online. The repository holds the fixed inputs — specification, code, results — and
 the documents hold the writing.
 
 ## Run it

@@ -2,6 +2,9 @@ function search_app()
 % SEARCH_APP  Select, animate and analyse drone search missions.
 
 p = config();
+% The belief-map agents and the moving person live in extensions/.
+addpath(fullfile(fileparts(mfilename('fullpath')), 'extensions'));
+pExt = ext_config();
 bg = [0.95 0.96 0.96];
 ink = [0.12 0.18 0.21];
 muted = [0.34 0.40 0.42];
@@ -24,7 +27,7 @@ terrain = uicontrol(panel, 'Style', 'popupmenu', 'String', {'Mixed', 'Open', 'Fo
     'Units', 'normalized', 'Position', [0.08 0.78 0.84 0.08], 'FontSize', 11, 'Callback', @preview);
 label(panel, 'Search strategy', [0.08 0.68 0.84 0.07], 10, ink, 'bold');
 strategy = uicontrol(panel, 'Style', 'popupmenu', ...
-    'String', {'Parallel track', 'Probability-based', 'Random walk'}, ...
+    'String', {'Parallel track', 'Probability-based', 'Random walk', 'Belief-map agents'}, ...
     'Units', 'normalized', 'Position', [0.08 0.60 0.84 0.08], 'FontSize', 11);
 label(panel, 'Drones (1–20)', [0.08 0.50 0.40 0.07], 10, ink, 'bold');
 fleet = uicontrol(panel, 'Style', 'edit', 'String', '5', 'Units', 'normalized', ...
@@ -77,8 +80,17 @@ analysisTable = uitable(resultPanel, 'Units', 'normalized', 'Position', [0.05 0.
     'Mean found', '—'; 'Mean coverage', '—'; 'Missions', '—'});
 analysisSettings = label(resultPanel, 'Run an analysis to estimate performance.', ...
     [0.05 0.01 0.90 0.13], 9, muted, 'normal');
-priorToggle = uicontrol(fig, 'Style', 'checkbox', 'String', 'Show target-likelihood contours', ...
-    'Value', 1, 'Units', 'normalized', 'Position', [0.325 0.285 0.36 0.035], ...
+% Display options sit together in the free space above the Results panel.
+moveToggle = uicontrol(fig, 'Style', 'checkbox', 'String', 'Person moves (1 person)', ...
+    'Value', 0, 'Units', 'normalized', 'Position', [0.755 0.910 0.215 0.03], ...
+    'BackgroundColor', bg, 'ForegroundColor', ink, 'FontSize', 10, ...
+    'TooltipString', sprintf('Each 20 s step the person moves to a neighbouring cell with probability %.2f.', pExt.pMove));
+beliefToggle = uicontrol(fig, 'Style', 'checkbox', 'String', 'Show agents'' belief map', ...
+    'Value', 1, 'Units', 'normalized', 'Position', [0.755 0.877 0.215 0.03], ...
+    'BackgroundColor', bg, 'ForegroundColor', ink, 'FontSize', 10, ...
+    'TooltipString', 'Purple shading: where the agents currently believe the person is.');
+priorToggle = uicontrol(fig, 'Style', 'checkbox', 'String', 'Show likelihood contours', ...
+    'Value', 1, 'Units', 'normalized', 'Position', [0.755 0.943 0.215 0.03], ...
     'BackgroundColor', bg, 'ForegroundColor', ink, 'FontSize', 10, 'Callback', @toggle_prior, ...
     'TooltipString', 'Red contours show likely areas, not the people themselves.');
 label(fig, 'MAP KEY', [0.325 0.235 0.10 0.03], 9, muted, 'bold');
@@ -94,7 +106,7 @@ label(fig, 'Blue circle: drone     Yellow star: base     Red: not found     Gree
     [0.325 0.155 0.58 0.03], 10, ink, 'normal');
 label(fig, 'Shaded cells: searched     Red contours: likely target locations', ...
     [0.325 0.115 0.63 0.03], 10, ink, 'normal');
-label(fig, 'Missions continue after detection to measure full coverage.', ...
+label(fig, 'Purple: agents'' belief.   Missions continue after detection to measure full coverage.', ...
     [0.325 0.075 0.63 0.03], 10, muted, 'normal');
 preview();
 
@@ -140,10 +152,10 @@ preview();
         set(seed, 'String', sprintf('%.0f', randi(2^31 - 1)));
     end
 
-    function [sc, strat, n, seedValue, delay, count, description, nPeople] = settings()
+    function [sc, strat, n, seedValue, delay, count, description, nPeople, ext] = settings()
         kinds = {'mixed', 'open', 'forest', 'urban'};
-        strategies = {'parallel', 'prior', 'random'};
-        names = {'Parallel track', 'Probability-based', 'Random walk'};
+        strategies = {'parallel', 'prior', 'random', 'belief'};
+        names = {'Parallel track', 'Probability-based', 'Random walk', 'Belief-map agents'};
         kind = kinds{get(terrain, 'Value')};
         strat = strategies{get(strategy, 'Value')};
         n = str2double(get(fleet, 'String'));
@@ -167,15 +179,57 @@ preview();
             error('Enter a whole number of analysis runs between 1 and 100000.');
         end
         sc = make_scenario(kind, p.mapSeed, p);
+        % Extensions: belief-map agents and/or a moving person (one person).
+        ext.moving = logical(get(moveToggle, 'Value'));
+        ext.on = ext.moving || strcmp(strat, 'belief');
+        ext.chain = [];
+        if ext.on && nPeople ~= 1
+            error('The belief-map agents and the moving person work with 1 person. Set People to 1.');
+        end
+        if ext.moving, ext.chain = target_chain(sc, pExt, pExt.pMove); end
         rng(seedValue, 'twister');
-        description = sprintf('Terrain: %s\n%s\n%d drones / %d people\nSeed: %.0f', ...
-            kind, names{get(strategy, 'Value')}, n, nPeople, seedValue);
+        moveText = '';
+        if ext.moving, moveText = sprintf(' (moving, p = %.2f)', pExt.pMove); end
+        description = sprintf('Terrain: %s\n%s\n%d drones / %d people%s\nSeed: %.0f', ...
+            kind, names{get(strategy, 'Value')}, n, nPeople, moveText, seedValue);
+    end
+
+    function [res, trace] = simulate_any(sc, strat, n, nPeople, ext)
+        % One mission: the original simulate_once, or simulate_ext when the
+        % agents or the moving person are switched on.
+        if ~ext.on
+            if nargout > 1
+                [res, trace] = simulate_once(sc, strat, n, p, [], nPeople);
+            else
+                res = simulate_once(sc, strat, n, p, [], nPeople);
+            end
+            return;
+        end
+        cdf = cumsum(sc.prior(:));
+        start = find(cdf >= rand(), 1);               % inverse transform
+        if ext.moving
+            traj = target_path(ext.chain, start, p.tMax);
+        else
+            traj = start;
+        end
+        if nargout > 1
+            [r, trace] = simulate_ext(sc, strat, n, pExt, traj, ext.chain);
+            [tr, tc] = ind2sub([p.H p.W], trace.target);
+            trace.targetPath = [tr(:) tc(:)];
+            trace.targets = trace.targetPath(1, :);
+        else
+            r = simulate_ext(sc, strat, n, pExt, traj, ext.chain);
+        end
+        res = r;
+        res.timesFound = r.tFound;
+        res.foundCount = double(r.found);
+        res.targetCount = 1;
     end
 
     function set_busy(busy, isPlayback)
         if nargin < 2, isPlayback = false; end
         if busy, state = 'off'; stopState = 'on'; else, state = 'on'; stopState = 'off'; end
-        set([terrain, strategy, fleet, people, speed, seed, newSeed, runs, runButton, analysisButton], 'Enable', state);
+        set([terrain, strategy, fleet, people, speed, seed, newSeed, runs, runButton, analysisButton, moveToggle], 'Enable', state);
         set(stopButton, 'Enable', stopState);
         if busy && isPlayback
             set([speed, pauseButton], 'Enable', 'on');
@@ -206,15 +260,29 @@ preview();
 
     function run_mission(~, ~)
         try
-            [sc, strat, n, ~, delay, ~, description, nPeople] = settings();
+            [sc, strat, n, ~, delay, ~, description, nPeople, ext] = settings();
             playbackDelay = delay;
             set_busy(true, true);
             set(missionTable, 'Data', {'Status', 'Playing'; 'People found', '—'; 'Time to find all', '—'; 'Coverage', '—'});
             set(missionSettings, 'String', description);
             set(status, 'String', 'Simulating mission...'); drawnow;
             if ~isgraphics(fig), return; end
-            [res, trace] = simulate_once(sc, strat, n, p, [], nPeople);
+            [res, trace] = simulate_any(sc, strat, n, nPeople, ext);
             draw_map(sc);
+            showBelief = isfield(trace, 'belief') && ~isempty(trace.belief);
+            if showBelief
+                % The agents' belief is drawn as the terrain colours blended
+                % towards purple: the more purple a cell, the more likely the
+                % agents think the person is there.  It replaces the plain
+                % terrain image at the bottom, so contours and markers stay on top.
+                terrainImage = findobj(ax, 'Type', 'image');
+                terrainRGB = reshape(terrainColors(sc.terrain(:), :), p.H, p.W, 3);
+                purple = reshape([0.45 0.10 0.60], 1, 1, 3);
+                beliefLayer = image(ax, terrainRGB);
+                kids = get(ax, 'Children');           % send it to the bottom of the stack
+                set(ax, 'Children', [kids(kids ~= beliefLayer); beliefLayer]);
+                set(terrainImage, 'Visible', 'off');
+            end
             shade = imagesc(ax, zeros(p.H, p.W, 3));
             set(shade, 'AlphaData', zeros(p.H, p.W));
             plot(ax, p.base(2), p.base(1), 'p', 'MarkerSize', 12, ...
@@ -239,6 +307,18 @@ preview();
                 visited(sub2ind([p.H p.W], trace.rows(t, :), trace.cols(t, :))) = true;
                 set(shade, 'AlphaData', 0.22 * double(visited));
                 set(drones, 'XData', trace.cols(t, :), 'YData', trace.rows(t, :));
+                if showBelief
+                    if get(beliefToggle, 'Value')
+                        b = reshape(double(trace.belief(:, t)), p.H, p.W);
+                        a = 0.85 * b / max(b(:));
+                        set(beliefLayer, 'CData', terrainRGB .* (1 - a) + purple .* a);
+                    else
+                        set(beliefLayer, 'CData', terrainRGB);
+                    end
+                end
+                if isfield(trace, 'targetPath')          % the person's cell at step t
+                    trace.targets = trace.targetPath(t, :);
+                end
                 foundNow = ~isnan(res.timesFound) & res.timesFound <= t;
                 set(undiscovered, 'XData', trace.targets(~foundNow, 2), 'YData', trace.targets(~foundNow, 1));
                 set(discovered, 'XData', trace.targets(foundNow, 2), 'YData', trace.targets(foundNow, 1));
@@ -274,7 +354,7 @@ preview();
 
     function run_analysis(~, ~)
         try
-            [sc, strat, n, ~, ~, count, description, nPeople] = settings();
+            [sc, strat, n, ~, ~, count, description, nPeople, ext] = settings();
             set_busy(true);
             set(analysisTable, 'Data', {'Status', 'Running'; 'All found', '—'; '95% interval', '—'; ...
                 'Mean found', '—'; 'Mean coverage', '—'; 'Missions', sprintf('0 / %d', count)});
@@ -283,7 +363,7 @@ preview();
             for k = 1:count
                 if ~isgraphics(fig), return; end
                 if getappdata(fig, 'stopRequested'), break; end
-                res = simulate_once(sc, strat, n, p, [], nPeople);
+                res = simulate_any(sc, strat, n, nPeople, ext);
                 hits = hits + res.found;
                 coverage = coverage + res.coverage;
                 peopleFound = peopleFound + res.foundCount;

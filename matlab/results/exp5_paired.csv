@@ -1,0 +1,16 @@
+pMove,comparison,diff,ci_lo,ci_hi,mcnemar_p,crn_variance_reduction
+0.00,belief_minus_prior,0.0225,-0.0331,0.0781,0.4814,1.13
+0.00,belief_minus_parallel,0.0725,0.0131,0.1319,0.02148,1.05
+0.00,prior_minus_parallel,0.0500,-0.0090,0.1090,0.1155,1.10
+0.02,belief_minus_prior,-0.0100,-0.0641,0.0441,0.7861,1.21
+0.02,belief_minus_parallel,0.1050,0.0404,0.1696,0.002032,0.96
+0.02,prior_minus_parallel,0.1150,0.0525,0.1775,0.0004806,1.01
+0.05,belief_minus_prior,0.0075,-0.0498,0.0648,0.8644,1.16
+0.05,belief_minus_parallel,0.0625,-0.0020,0.1270,0.06934,0.97
+0.05,prior_minus_parallel,0.0550,-0.0090,0.1190,0.1091,0.99
+0.10,belief_minus_prior,0.0725,0.0139,0.1311,0.01974,1.14
+0.10,belief_minus_parallel,0.0925,0.0298,0.1552,0.005185,1.01
+0.10,prior_minus_parallel,0.0200,-0.0435,0.0835,0.5893,1.06
+0.20,belief_minus_prior,0.0275,-0.0318,0.0868,0.4096,1.17
+0.20,belief_minus_parallel,0.0350,-0.0303,0.1003,0.3299,0.98
+0.20,prior_minus_parallel,0.0075,-0.0558,0.0708,0.8771,1.06

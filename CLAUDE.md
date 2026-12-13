@@ -86,6 +86,10 @@ search_app       % interactive GUI: animate a mission, run a statistical analysi
 - The independence bound `1 − (1 − P₁)^N` applies to the random walk only. Parallel track beating
   it is expected (bands shrink with N), not a bug.
 
+- `viewer/` is a browser display layer (3D replay + results); open `viewer/dist/index.html`.
+  `viewer/src/sim/model.ts` is an exact port of the model and `npm test` checks it against the
+  CSVs. After any change to the model or to `results/`/`figures/`, update the port, run
+  `npm test`, then `npm run build`. It never produces a reported number.
 - `simulate_once.m` accepts `nTargets` so `search_app` can demo 1–5 people. That path is outside
   the verified study (its `validate_sim` checks were reverted in `8d74fb9`); every reported result
   is single-target.

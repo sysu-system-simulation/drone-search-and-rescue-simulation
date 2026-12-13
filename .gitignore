@@ -3,3 +3,7 @@ docs/~*.pptx
 docs/~*.docx
 
 .DS_Store
+.*
+
+# viewer build tooling
+viewer/node_modules/

@@ -32,26 +32,6 @@ and reports the rate of finding everyone, its Wilson 95% confidence interval,
 the average number of people found, and average coverage. Each person is sampled
 independently from the same prior, so multiple people may occupy the same cell.
 Mission and analysis results appear in separate tables with their run settings.
-The **3D view** tab replays the same mission over a landscape built from the
-terrain map: textured hills (grass, dirt, sandy shores), layered conifers on forest
-cells, round trees in open land, buildings with windows and streets on
-urban cells and lakes on water cells, with one coloured trail per drone. Drag to
-rotate and scroll to zoom. The **Camera** menu switches between the overview,
-**Follow drone** (a chase camera behind the chosen drone) and **Drone camera**
-(that drone's forward-down view as it flies).
-
-**Fly manually** (beside Start mission) is a free-flight sandbox outside the
-simulation rules. You fly one drone with the keyboard (W/S or arrows to move,
-A/D to turn, R/F to climb, Shift for speed, Esc to stop) and look for a hidden
-person drawn from the same prior. Passing over the person's cell detects them
-with the model's per-pass probability. The sandbox is not part of any reported
-result.
-
-Everything in the 3D tab is display only. Hills, trees, buildings, altitude and
-the cameras are cosmetic: the model has no elevation, altitude or camera,
-terrain only scales the sweep width, and a drone detects the person only in the
-cell below it. The 3D scene uses its own random stream, so it never changes the
-mission a seed produces.
 The same seed and settings reproduce a run; **New seed** chooses a
 fresh one. Pause and resume playback, adjust its delay while it runs, or stop
 playback or analysis. The map key identifies terrain and search markers; use
@@ -148,7 +128,6 @@ off-repo; see the top-level README for the collaboration links.
 | `simulate_once.m` | one mission of the fleet |
 | `animate_search.m` | animate one mission using the simulation's recorded positions |
 | `search_app.m` | interactive mission animation and statistical analysis |
-| `scene3d.m` | 3D cuboid-world replay drawn by `search_app` (display only) |
 | `optimal_n.m` | saturation fleet size N* (95%-of-plateau rule) |
 | `wilson_ci.m` | 95% confidence interval |
 | `run_experiment1.m` | fleet-size saturation |

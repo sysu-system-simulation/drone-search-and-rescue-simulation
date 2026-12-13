@@ -23,7 +23,7 @@ browser with WebGL; the fonts load from Google Fonts when online and fall back o
 - `npm test` checks that: it reruns the experiment protocol and must reproduce every value in
   `exp1`–`exp3` exactly, plus the `validate_sim` output and two missions checked against MATLAB.
 - Hills, trees, buildings, flight altitude and cameras are cosmetic. The model has no elevation,
-  altitude or camera, the same rule as `scene3d.m`.
+  altitude or camera; terrain only scales the sweep width.
 
 ## Rebuild
 

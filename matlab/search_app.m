@@ -46,12 +46,9 @@ place(label(setup, sprintf('Drones (1–%d)', p.nMax), 13, ink), 6, 1);
 place(label(setup, 'People (1–5)', 13, ink), 6, 2);
 fleet = place(uieditfield(setup, 'text', 'Value', '5', 'FontSize', 14), 7, 1);
 people = place(uieditfield(setup, 'text', 'Value', '1', 'FontSize', 14), 7, 2);
-runButton = place(uibutton(setup, 'Text', 'Start mission', 'FontSize', 13, ...
+runButton = place(uibutton(setup, 'Text', 'Start mission', 'FontSize', 15, ...
     'FontWeight', 'bold', 'BackgroundColor', teal, 'FontColor', white, ...
-    'ButtonPushedFcn', @run_mission), 8, 1);
-flyButton = place(uibutton(setup, 'Text', 'Fly manually', 'FontSize', 13, ...
-    'FontWeight', 'bold', 'ButtonPushedFcn', @fly_manual, ...
-    'Tooltip', 'Free flight with the keyboard. Not part of the study.'), 8, 2);
+    'ButtonPushedFcn', @run_mission), 8, [1 2]);
 advancedButton = place(uibutton(setup, 'Text', 'Show advanced settings', ...
     'FontSize', 13, 'ButtonPushedFcn', @toggle_advanced), 9, [1 2]);
 advanced = place(grid(setup, {19, 30, 19, 30}, {'1x', 78}, white, ...
@@ -70,7 +67,6 @@ inputMessage.VerticalAlignment = 'top';
 
 tabs = place(uitabgroup(root), 3, 2);
 missionTab = uitab(tabs, 'Title', 'Mission playback', 'BackgroundColor', paper);
-view3dTab = uitab(tabs, 'Title', '3D view', 'BackgroundColor', paper);
 analysisTab = uitab(tabs, 'Title', 'Statistical analysis', 'BackgroundColor', paper);
 mission = grid(missionTab, {'1x'}, {'1x', 224}, paper, [10 10 10 10], 0, 10);
 map = place(grid(mission, {29, 23, '1x', 34, 24, 24, 24}, ...
@@ -124,30 +120,6 @@ coverageLabel = place(label(summary, '—', 23, ink, 'bold'), 8, 1);
 missionSettings = place(label(summary, 'Start a mission to see its outcome here.', ...
     13, muted, 'normal', 'on'), 9, 1);
 
-% 3D view: the same mission replayed in a cuboid world (display only)
-s3 = [];
-colors3 = struct('terrain', terrainColors, 'contour', contourColor, 'base', baseColor, ...
-    'ink', ink, 'missing', attention, 'found', foundColor);
-view3d = place(grid(grid(view3dTab, {'1x'}, {'1x'}, paper, [10 10 10 10], 0, 0), ...
-    {29, 23, '1x', 34, 34}, {'1x', 92, 92, 92}, white, [12 10 12 10], 4, 6), 1, 1);
-view3dTitle = place(label(view3d, '', 19, ink, 'bold'), 1, [1 4]);
-hint3dText = ['Drag to rotate, scroll to zoom. Hills, trees, buildings, altitude and the ' ...
-    'camera are for display only: the model detects only in the cell below a drone.'];
-view3dHint = place(label(view3d, hint3dText, 13, muted), 2, [1 4]);
-ax3 = place(uiaxes(view3d, 'Color', white), 3, [1 4]);
-ax3.Toolbar.Visible = 'off';
-clock3 = place(label(view3d, '', 15, ink, 'bold'), 4, 1);
-place(uibutton(view3d, 'Text', 'Oblique', 'ButtonPushedFcn', @(~, ~) camera_view('oblique')), 4, 2);
-place(uibutton(view3d, 'Text', 'Top down', 'ButtonPushedFcn', @(~, ~) camera_view('top')), 4, 3);
-place(uibutton(view3d, 'Text', 'Low angle', 'ButtonPushedFcn', @(~, ~) camera_view('low')), 4, 4);
-cameraRow = place(grid(view3d, {'1x'}, {56, 150, 46, 70, '1x'}, white, [0 0 0 0], 0, 8), 5, [1 4]);
-place(label(cameraRow, 'Camera', 13, ink), 1, 1);
-cameraMode = place(uidropdown(cameraRow, 'Items', {'Overview', 'Follow drone', 'Drone camera'}, ...
-    'FontSize', 13, 'ValueChangedFcn', @(~, ~) camera_follow()), 1, 2);
-place(label(cameraRow, 'Drone', 13, ink), 1, 3);
-cameraDrone = place(uispinner(cameraRow, 'Limits', [1 p.nMax], 'Value', 1, ...
-    'RoundFractionalValues', 'on', 'FontSize', 13, 'ValueChangedFcn', @(~, ~) camera_follow()), 1, 4);
-
 analysis = grid(analysisTab, {34, 34, 36, 28, 44, 25, 34, 25, 34, 88, '1x'}, ...
     {105, 86, 134, 62, '1x'}, white, [24 18 24 18], 4, 8);
 place(label(analysis, 'Statistical analysis', 24, ink, 'bold'), 1, [1 5]);
@@ -173,12 +145,6 @@ meanCoverageCaption.VerticalAlignment = 'top';
 analysisSettings = place(label(analysis, '', 13, muted, 'normal', 'on'), 10, [4 5]);
 analysisSettings.VerticalAlignment = 'top';
 
-% free-flight sandbox state (keyboard control, outside the simulation rules)
-fly = struct('timer', [], 'keys', {{}}, 'x', 0, 'y', 0, 'heading', pi/2, 'clear', 2.6, ...
-    'dist', 0, 'cell', [0 0], 'visited', false(p.H, p.W), 'found', false, ...
-    'target', [0 0], 'detP', [], 'rs', []);
-fig.CloseRequestFcn = @close_app;
-
 preview();
 fig.Visible = 'on';
 
@@ -199,7 +165,6 @@ fig.Visible = 'on';
         sc = make_scenario(lower(terrain.Value), p.mapSeed, p);
         draw_map(sc);
         mapTitle.Text = sprintf('%s · %s', terrain.Value, strategy.Value);
-        view3dTitle.Text = mapTitle.Text;
         mapStatus.Text = sprintf('Terrain preview · %d × %d cells · %g m per cell', ...
             p.H, p.W, p.cellSize);
         set_clock(0);
@@ -220,8 +185,6 @@ fig.Visible = 'on';
         toggle_prior();
         pad = draw_symbol(ax, 'base', baseColor, ink, white);
         position_symbol(pad, p.base(2), p.base(1), 1.0);
-        s3 = scene3d('build', ax3, sc, p, colors3);
-        scene3d('prior', s3, priorToggle.Value);
     end
 
     function toggle_prior(~, ~)
@@ -232,26 +195,6 @@ fig.Visible = 'on';
                 priorContour.Visible = 'off';
             end
         end
-        if ~isempty(s3)
-            scene3d('prior', s3, priorToggle.Value);
-        end
-    end
-
-    function camera_view(name)
-        cameraMode.Value = 'Overview';
-        if ~isempty(s3)
-            scene3d('view', s3, name);
-        end
-    end
-
-    function camera_follow()
-        if isempty(s3), return; end
-        modes = {'overview', 'chase', 'onboard'};
-        mode = modes{strcmp(cameraMode.Items, cameraMode.Value)};
-        if ~isempty(s3.drones)
-            cameraDrone.Value = min(cameraDrone.Value, numel(s3.drones));
-        end
-        scene3d('camera', s3, mode, cameraDrone.Value);
     end
 
     function a = key_axes(parent)
@@ -272,7 +215,6 @@ fig.Visible = 'on';
 
     function set_clock(step)
         clock.Text = sprintf('%.1f / %g min', step*p.dt/60, duration);
-        clock3.Text = clock.Text;
     end
 
     function change_speed(~, ~)
@@ -320,7 +262,6 @@ fig.Visible = 'on';
             control = locked{controlIndex};
             control.Enable = matlab.lang.OnOffSwitchState(idle);
         end
-        flyButton.Enable = matlab.lang.OnOffSwitchState(idle || strcmp(mode, 'manual'));
         speed.Enable = matlab.lang.OnOffSwitchState(idle || playing);
         pauseButton.Enable = matlab.lang.OnOffSwitchState(playing);
         stopButton.Enable = matlab.lang.OnOffSwitchState(playing);
@@ -328,120 +269,6 @@ fig.Visible = 'on';
         pauseButton.Text = 'Pause';
         setappdata(fig, 'stopRequested', false);
         setappdata(fig, 'paused', false);
-    end
-
-    function fly_manual(~, ~)
-        % Free-flight sandbox: one drone flown with the keyboard over the same
-        % terrain. It ignores the search strategies and is never part of any result.
-        if ~isempty(fly.timer)
-            stop_flying('Flight ended');
-            return;
-        end
-        inputMessage.Text = '';
-        seedValue = str2double(seed.Value);
-        if ~isfinite(seedValue) || seedValue ~= fix(seedValue) || seedValue < 0 || seedValue > 2^32 - 1
-            inputMessage.Text = 'Enter a whole-number seed between 0 and 4294967295.';
-            return;
-        end
-        sc = make_scenario(lower(terrain.Value), p.mapSeed, p);
-        fly.rs = RandStream('mt19937ar', 'Seed', seedValue);   % private: rng untouched
-        idx = find(cumsum(sc.prior(:)) >= rand(fly.rs), 1);
-        [tr, tc] = ind2sub([p.H p.W], idx);
-        fly.target = [tr tc]; fly.detP = sc.detP;
-        draw_map(sc);
-        s3 = scene3d('fleet', s3, 1, fly.target);
-        scene3d('person', s3, 1, 'hidden');
-        fly.x = p.base(2) - 0.5; fly.y = p.H - p.base(1) + 0.5;
-        fly.heading = pi/2; fly.clear = 2.6; fly.dist = 0; fly.keys = {};
-        fly.cell = [0 0]; fly.visited = false(p.H, p.W); fly.found = false;
-        tabs.SelectedTab = view3dTab;
-        cameraMode.Value = 'Follow drone'; cameraDrone.Value = 1;
-        camera_follow();
-        view3dTitle.Text = sprintf('Free flight · %s · not part of the study', terrain.Value);
-        view3dHint.Text = ['W/S or ↑/↓ fly forward/back · A/D or ←/→ turn · R/F climb/descend · ' ...
-            'hold Shift for speed · Esc stops. Click the view if keys stop working.'];
-        set_busy('manual');
-        flyButton.Text = 'Stop flying';
-        fig.WindowKeyPressFcn = @key_down;
-        fig.WindowKeyReleaseFcn = @key_up;
-        fly.timer = timer('ExecutionMode', 'fixedRate', 'Period', 0.04, ...
-            'BusyMode', 'drop', 'TimerFcn', @(~, ~) manual_tick());
-        start(fly.timer);
-        focus(fig);
-    end
-
-    function manual_tick()
-        try
-            dt = 0.04;
-            held = @(names) any(ismember(fly.keys, names));
-            forward = held({'w', 'uparrow'}) - held({'s', 'downarrow'});
-            turn = held({'a', 'leftarrow'}) - held({'d', 'rightarrow'});
-            climb = held({'r', 'pageup'}) - held({'f', 'pagedown'});
-            flySpeed = 3 + 3*held({'shift'});            % cells per second
-            fly.heading = fly.heading + 1.8*turn*dt;
-            dir = [cos(fly.heading) sin(fly.heading)];
-            stepXY = forward*flySpeed*dt*dir;
-            fly.x = min(max(fly.x + stepXY(1), 0.01), p.W - 0.01);
-            fly.y = min(max(fly.y + stepXY(2), 0.01), p.H - 0.01);
-            fly.clear = min(max(fly.clear + 2*climb*dt, 0.8), 6);
-            fly.dist = fly.dist + norm(stepXY);
-            cellNow = [min(max(p.H - floor(fly.y), 1), p.H), min(floor(fly.x) + 1, p.W)];
-            if any(cellNow ~= fly.cell)
-                fly.cell = cellNow;
-                fly.visited(cellNow(1), cellNow(2)) = true;
-                % same detection law as the model, rolled once per pass over the cell
-                if ~fly.found && isequal(cellNow, fly.target) ...
-                        && rand(fly.rs) < fly.detP(cellNow(1), cellNow(2))
-                    fly.found = true;
-                    scene3d('person', s3, 1, 'found');
-                end
-            end
-            scene3d('place', s3, 1, fly.x, fly.y, fly.clear, dir);
-            status = 'searching';
-            if fly.found, status = 'person found'; end
-            clock3.Text = sprintf('Free flight · %.1f min at model speed · %.1f%% of cells seen · %s', ...
-                fly.dist*p.dt/60, 100*mean(fly.visited(:)), status);
-            drawnow limitrate;
-        catch err
-            stop_flying(['Flight stopped: ' err.message]);
-        end
-    end
-
-    function key_down(~, event)
-        if strcmp(event.Key, 'escape')
-            stop_flying('Flight ended');
-        elseif ~any(strcmp(fly.keys, event.Key))
-            fly.keys{end+1} = event.Key;
-        end
-    end
-
-    function key_up(~, event)
-        fly.keys(strcmp(fly.keys, event.Key)) = [];
-    end
-
-    function stop_flying(message)
-        if ~isempty(fly.timer)
-            stop(fly.timer); delete(fly.timer);
-            fly.timer = [];
-        end
-        if ~isgraphics(fig), return; end
-        fig.WindowKeyPressFcn = '';
-        fig.WindowKeyReleaseFcn = '';
-        fly.keys = {};
-        view3dHint.Text = hint3dText;
-        if ~fly.found, scene3d('person', s3, 1, 'missing'); end
-        flyButton.Text = 'Fly manually';
-        set_busy('idle');
-        clock3.Text = sprintf('%s · %.1f min at model speed · %.1f%% of cells seen', ...
-            message, fly.dist*p.dt/60, 100*mean(fly.visited(:)));
-    end
-
-    function close_app(~, ~)
-        if ~isempty(fly.timer)
-            stop(fly.timer); delete(fly.timer);
-            fly.timer = [];
-        end
-        delete(fig);
     end
 
     function stop_run(source, ~)
@@ -468,9 +295,7 @@ fig.Visible = 'on';
     end
 
     function run_mission(~, ~)
-        if tabs.SelectedTab ~= view3dTab
-            tabs.SelectedTab = missionTab;
-        end
+        tabs.SelectedTab = missionTab;
         inputMessage.Text = '';
         try
             delay = str2double(speed.Value);
@@ -486,7 +311,6 @@ fig.Visible = 'on';
         set_busy('playback');
         try
             mapTitle.Text = sprintf('%s · %s', terrain.Value, strategy.Value);
-            view3dTitle.Text = mapTitle.Text;
             mapStatus.Text = 'Preparing simulation…';
             outcomeLabel.Text = 'In progress';
             missionSettings.Text = description;
@@ -513,8 +337,6 @@ fig.Visible = 'on';
                 position_symbol(discovered(personIndex), target(2), target(1), 1.1);
                 discovered(personIndex).Visible = 'off';
             end
-            s3 = scene3d('fleet', s3, n, trace.targets);
-            camera_follow();
             visited = false(p.H, p.W);
             for t = 1:p.tMax
                 if ~isgraphics(fig), return; end
@@ -534,7 +356,6 @@ fig.Visible = 'on';
                 justFound = res.timesFound == t;
                 set(undiscovered(justFound), 'Visible', 'off');
                 set(discovered(justFound), 'Visible', 'on');
-                scene3d('step', s3, trace, t, foundNow);
                 foundLabel.Text = sprintf('%d / %d', nnz(foundNow), nPeople);
                 coverageLabel.Text = sprintf('%.1f%%', 100*mean(visited(:)));
                 set_clock(t);

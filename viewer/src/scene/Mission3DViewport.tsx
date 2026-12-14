@@ -75,6 +75,9 @@ const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
 const _camGoal = new THREE.Vector3();
 const _lookGoal = new THREE.Vector3();
+// Overview home pose; the camera flies back here when leaving chase / onboard.
+const OVERVIEW_POS = new THREE.Vector3(24, 19.5, 25);
+const OVERVIEW_TARGET = new THREE.Vector3(0, 1.5, 0);
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -274,6 +277,7 @@ export function Mission3DViewport(props: Mission3DViewportProps) {
     manualTrailPts: number[];
     manualPos: THREE.Vector3;
     manualYaw: number;
+    cameraWasFollowing: boolean;
     manualLastCellKey: string;
     manualPasses: number;
     manualDetected: boolean;
@@ -301,6 +305,7 @@ export function Mission3DViewport(props: Mission3DViewportProps) {
     manualTrailPts: [],
     manualPos: new THREE.Vector3(0, 6.2, 0),
     manualYaw: 0,
+    cameraWasFollowing: false,
     manualLastCellKey: '19,19',
     manualPasses: 0,
     manualDetected: false,
@@ -412,11 +417,11 @@ export function Mission3DViewport(props: Mission3DViewportProps) {
 
     // Camera + OrbitControls
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.15, 220);
-    camera.position.set(24, 19.5, 25);
+    camera.position.copy(OVERVIEW_POS);
     rt.camera = camera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 1.5, 0);
+    controls.target.copy(OVERVIEW_TARGET);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.07;
     controls.maxPolarAngle = Math.PI * 0.47;
@@ -781,10 +786,26 @@ export function Mission3DViewport(props: Mission3DViewportProps) {
 
       // Camera Choreography (overview / chase / onboard)
       const camAlpha = isSoftwareGl ? 0.45 : 1 - Math.exp(-6.5 * dt);
-      if (p.cameraMode === 'overview') {
+      const inOverview = p.cameraMode === 'overview';
+      if (inOverview && rt.cameraWasFollowing) {
+        // Returning from chase / onboard / manual flight: glide back to the overview pose,
+        // then hand the camera back to the orbit controls.
+        controls.enabled = false;
+        camera.position.lerp(OVERVIEW_POS, camAlpha);
+        controls.target.lerp(OVERVIEW_TARGET, camAlpha);
+        camera.lookAt(controls.target);
+        if (camera.position.distanceTo(OVERVIEW_POS) < 0.05 && controls.target.distanceTo(OVERVIEW_TARGET) < 0.05) {
+          camera.position.copy(OVERVIEW_POS);
+          controls.target.copy(OVERVIEW_TARGET);
+          rt.cameraWasFollowing = false;
+          controls.enabled = true;
+          controls.update();
+        }
+      } else if (inOverview) {
         controls.enabled = true;
         controls.update();
       } else {
+        rt.cameraWasFollowing = true;
         controls.enabled = false;
         let focusPos: THREE.Vector3;
         let focusYaw: number;

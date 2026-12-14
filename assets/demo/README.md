@@ -14,6 +14,6 @@ strategy (parallel track, then probability-based, then random walk) on one terra
 
 Each is one example run, not a result. Random walk misses in this seed, but over 400
 replications it finds the person 0.250 ± 0.045 of the time with 5 drones
-(`exp1_fleet_size.csv`) and 0.563–0.625 at its N\* = 18 (`exp2_terrain.csv`). The study's
+(`matlab/results/exp1_fleet_size.csv`) and 0.563–0.625 at its N\* = 18 (`matlab/results/exp2_terrain.csv`). The study's
 conclusions come from those experiments, where the two planned strategies are statistically tied
 at N = 20.

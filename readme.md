@@ -76,7 +76,8 @@ with its 95% interval. The same seed and settings always reproduce the same run.
 
 ### 3. 3D viewer (browser)
 
-Double-click [`viewer/dist/index.html`](viewer/dist/index.html). It is one self-contained file: no
+Open it online at **<https://sysu-system-simulation.github.io/drone-search-and-rescue-simulation/>**,
+or double-click [`viewer/dist/index.html`](viewer/dist/index.html). It is one self-contained file: no
 MATLAB, server or install is needed.
 
 - **3D Mission** replays the same mission `search_app` produces for the same map, strategy,
@@ -99,6 +100,10 @@ npm test          # must pass: the web model reproduces every exp1–exp3 value 
 npm run build     # writes viewer/dist/index.html
 npm run dev       # optional: live dev server at http://localhost:5173
 ```
+
+The online copy is published by [`.github/workflows/pages.yml`](.github/workflows/pages.yml) on every
+push to `develop` that touches `viewer/`, `matlab/results/` or `matlab/figures/`. It runs the
+tests first, so a viewer that no longer reproduces the CSVs is not published.
 
 ### 4. Reproduce the experiments
 

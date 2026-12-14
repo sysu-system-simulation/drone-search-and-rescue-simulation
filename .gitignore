@@ -4,6 +4,8 @@ docs/~*.docx
 
 .DS_Store
 .*
+!.gitignore
+!.github/
 
 # viewer build tooling
 viewer/node_modules/

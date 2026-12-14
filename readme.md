@@ -27,6 +27,7 @@ quality.
 | [`docs/requirement.md`](docs/requirement.md) | the full specification: model, detection law, strategies, N* rule, experiments, verification, limitations |
 | [`matlab/`](matlab) | the simulation as run: model, three experiments, two methodological checks, verification suite |
 | [`viewer/`](viewer) | browser 3D replay and results viewer (display only); open `viewer/dist/index.html` |
+| [`assets/demo/`](assets/demo) | demo videos of the viewer, one per terrain, used in the slides (one example run each) |
 | [`docs/UAV_SAR_Paper_Outline.docx`](docs/UAV_SAR_Paper_Outline.docx) | writing plan: section prompts, word budgets, member split |
 | [`docs/references/`](docs/references) | the 16 sources, what each supports and where it is cited |
 | [`docs/research-notes.md`](docs/research-notes.md) | why the design is what it is: the evidence behind each decision |

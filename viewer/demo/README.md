@@ -12,6 +12,8 @@ strategy (parallel track, then probability-based, then random walk) on one terra
 | Urban | [urban_all_strategies.mp4](urban_all_strategies.mp4) | not found | found at step 224 | not found |
 | Mixed | [mixed_all_strategies.mp4](mixed_all_strategies.mp4) | found at step 156 | found at step 124 | not found |
 
-Each is one example run, not a result. The study's conclusions come from the 400-replication
-experiments in `matlab/results/`, where the two planned strategies are statistically tied at
-N = 20.
+Each is one example run, not a result. Random walk misses in this seed, but over 400
+replications it finds the person 0.250 ± 0.045 of the time with 5 drones
+(`exp1_fleet_size.csv`) and 0.563–0.625 at its N\* = 18 (`exp2_terrain.csv`). The study's
+conclusions come from those experiments, where the two planned strategies are statistically tied
+at N = 20.

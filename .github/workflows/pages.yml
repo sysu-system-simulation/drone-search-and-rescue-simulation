@@ -1,0 +1,56 @@
+# Publish the browser viewer (viewer/dist/index.html) to GitHub Pages.
+# Runs on every push to develop that touches the viewer or the results it
+# embeds, and on demand from the Actions tab. The tests must pass first, so a
+# page whose model no longer reproduces the CSVs is never published.
+name: Deploy viewer to GitHub Pages
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "viewer/**"
+      - "matlab/results/**"
+      - "matlab/figures/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: viewer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: viewer/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: viewer/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

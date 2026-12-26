@@ -3,3 +3,6 @@ docs/~*.pptx
 docs/~*.docx
 
 .DS_Store
+.local/
+viewer/node_modules/
+.*/

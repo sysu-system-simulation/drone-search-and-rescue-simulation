@@ -50,19 +50,25 @@ To run the command-line experiments:
 
    It must print `6 / 6 checks passed`.
 
-3. Run the three experiments:
+3. Run the three experiments and methodological checks:
 
    ```matlab
    run_all
    ```
 
-4. Optional scenario figure:
+4. Run the terrain-specific fleet-size sweep across all four maps (Table 7 and Figure 5 in the final report):
+
+   ```matlab
+   run_terrain_fleet
+   ```
+
+5. Optional scenario figure:
 
    ```matlab
    plot_scenario('mixed', 5)
    ```
 
-5. Watch one simulated mission:
+6. Watch one simulated mission:
 
    ```matlab
    animate_search('mixed', 'parallel', 5)
@@ -84,7 +90,7 @@ Outputs are written to `results/` (CSV and MAT) and `figures/` (PNG).
 | N = 20 | 0.938 | 0.943 | 0.675 |
 | N* | 15 | 15 | 18 |
 
-Detection probability at each strategy's own N*, by terrain:
+Detection probability at each strategy's own Open-map N*, by terrain (`results/exp2_terrain.csv`):
 
 | Terrain | Parallel | Probability-based | Random |
 |---|---|---|---|
@@ -92,6 +98,15 @@ Detection probability at each strategy's own N*, by terrain:
 | Forest | 0.780 | 0.783 | 0.563 |
 | Urban | 0.780 | 0.768 | 0.565 |
 | Mixed | 0.793 | 0.815 | 0.578 |
+
+Terrain-specific saturation fleet size N* and detection probability (`run_terrain_fleet.m` → `results/exp5_terrain_fleet.csv`):
+
+| Terrain | Parallel N* (rate) | Probability-based N* (rate) | Random N* (rate) |
+|---|---|---|---|
+| Open | 15 (0.890 ± 0.034) | 15 (0.883 ± 0.035) | 18 (0.625 ± 0.048) |
+| Forest | 18 (0.840 ± 0.039) | 17 (0.848 ± 0.039) | 18 (0.563 ± 0.049) |
+| Urban | 18 (0.798 ± 0.042) | 16 (0.815 ± 0.041) | 18 (0.565 ± 0.049) |
+| Mixed | 17 (0.833 ± 0.040) | 16 (0.888 ± 0.035) | 17 (0.593 ± 0.049) |
 
 Sweep width x0.5 / x1 / x2: parallel 0.665 / 0.890 / 0.983, probability-based
 0.688 / 0.883 / 0.973, random 0.568 / 0.625 / 0.683.
@@ -111,6 +126,7 @@ the mean of the last three points, and N* is the smallest fleet reaching 95% of 
 | `figures/fig3_sweep_width.png` | sensitivity to sweep width |
 | `figures/fig4_convergence.png` | running estimate and 1/sqrt(n) half-width |
 | `figures/fig5_prior_sampling.png` | inverse-transform validation |
+| `figures/fig6_terrain_fleet.png` | detection probability vs fleet size across all four terrains (terrain-specific N*) |
 
 ## Related documents
 
@@ -133,6 +149,7 @@ off-repo; see the top-level README for the collaboration links.
 | `run_experiment1.m` | fleet-size saturation |
 | `run_experiment2.m` | strategy comparison across terrain |
 | `run_experiment3.m` | sweep-width sensitivity |
+| `run_terrain_fleet.m` | terrain-specific fleet-size sweep (`N = 1..20`) across all four maps (`results/exp5_terrain_fleet.csv`) |
 | `run_convergence.m` | Monte Carlo convergence: running estimate and 1/sqrt(n) uncertainty |
 | `check_sampling.m` | inverse-transform validation: simulated vs analytical prior |
 | `validate_sim.m` | six model self-checks |
